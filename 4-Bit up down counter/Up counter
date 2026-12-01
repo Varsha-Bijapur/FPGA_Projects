@@ -1,0 +1,75 @@
+module upcounter( 
+    input Clock,  
+    input Reset, 
+    output [13:0] hexo  
+); 
+    wire Slow_Clk_Out;  
+  wire[3:0] out; 
+    clkdivider clkdiv ( 
+        .clk(Clock), 
+        .rst(Reset), 
+        .slowclk(Slow_Clk_Out) 
+    ); 
+    four_bit_counter counter ( 
+        .clk(Slow_Clk_Out), 
+        .rst(Reset), 
+        .q(out) 
+    ); 
+ bcdtos display ( 
+        .sw(out), 
+        .hexo(hexo) 
+    );   
+endmodule 
+ 
+ 
+ 
+module clkdivider( 
+    input clk,  
+    input rst, 
+    output slowclk   
+); 
+    reg [25:0] count; 
+    always @(posedge clk) begin 
+        if (rst) 
+            count <= 0; 
+        else 
+            count <= count + 1; 
+    end 
+    assign slowclk = count[25]; 
+endmodule 
+module four_bit_counter( 
+    input clk,  
+    input rst,  
+    output reg [3:0] q  
+); 
+    always @(posedge clk) begin 
+        if (rst) 
+            q <= 4'b0000; 
+        else 
+            q <= q + 1; 
+    end 
+endmodule 
+module bcdtos(sw,hexo); 
+input [3:0]sw; 
+output reg [13:0]hexo; 
+always @(sw) begin 
+case(sw)  
+ 4'b0000: hexo=14'b10000001000000; 
+ 4'b0001: hexo=14'b10000001111001; 
+ 4'b0010: hexo=14'b10000000100100; 
+ 4'b0011: hexo=14'b10000000110000; 
+              4'b0100: hexo=14'b10000000011001; 
+ 4'b0101: hexo=14'b10000000010010; 
+ 4'b0110: hexo=14'b10000000000010; 
+ 4'b0111: hexo=14'b10000001111000; 
+ 4'b1000: hexo=14'b10000000000000; 
+ 4'b1001: hexo=14'b10000000010000; 
+ 4'b1010: hexo=14'b11110011000000; 
+ 4'b1011: hexo=14'b11110011111001; 
+ 4'b1100: hexo=14'b11110010100100; 
+ 4'b1101: hexo=14'b11110010110000; 
+ 4'b1110: hexo=14'b11110010011001; 
+ 4'b1111: hexo=14'b11110010010010; 
+ endcase 
+end 
+endmodule  
