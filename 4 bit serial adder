@@ -1,0 +1,149 @@
+module piso_shift_register ( 
+    input [3:0] data_in,     // Parallel 4-bit input 
+    input load,              // Load control signal 
+    input clk,               // Clock signal 
+    input rst,               // Reset signal 
+    output reg serial_out    // Serial output 
+); 
+    reg [3:0] shift_reg;     // Internal register to store 4-bit input 
+ 
+    always @(posedge clk or posedge rst) begin 
+        if (rst) 
+            shift_reg <= 4'b0000;     // Reset shift register 
+        else if (load) 
+            shift_reg <= data_in;     // Load the 4-bit input into the register 
+        else 
+            shift_reg <= {1'b0, shift_reg[3:1]};  // Shift right 
+    end 
+ 
+    always @(*) begin 
+        serial_out = shift_reg[0];   // Output least significant bit as serial output 
+    end 
+endmodule
+
+module full_adder ( 
+    input a,       // First bit 
+    input b,       // Second bit 
+    input cin,     // Carry input 
+    output sum,    // Sum output 
+    output cout    // Carry output 
+); 
+    assign {cout, sum} = a + b + cin;  // Full adder logic 
+endmodule
+
+module serial_adder ( 
+    input [3:0] A,          // 4-bit input A 
+    input [3:0] B,          // 4-bit input B 
+    input load,             // Load control signal 
+    input clk,              // Clock signal 
+    input rst,              // Reset signal 
+    output reg [3:0] sum_out,   // 4-bit sum output 
+    output reg done             // Flag to indicate completion 
+); 
+    wire serial_a, serial_b;  // Serial outputs from PISO 
+    wire sum;                 // Sum from full adder 
+    wire cout;                // Carry output from full adder 
+    reg carry;                // Carry register 
+    reg [2:0] count;          // 3-bit counter to count 4 clock cycles 
+ 
+    // Instantiating PISO shift registers for A and B 
+    piso_shift_register piso_A ( 
+        .data_in(A), 
+        .load(load), 
+        .clk(clk), 
+        .rst(rst), 
+        .serial_out(serial_a) 
+    ); 
+ 
+    piso_shift_register piso_B ( 
+        .data_in(B), 
+        .load(load), 
+        .clk(clk), 
+        .rst(rst), 
+        .serial_out(serial_b) 
+    ); 
+ 
+    // Instantiating Full Adder 
+    full_adder fa ( 
+        .a(serial_a), 
+        .b(serial_b), 
+        .cin(carry), 
+        .sum(sum), 
+        .cout(cout) 
+    ); 
+ 
+    // Carry register and sum accumulator for 4 bits 
+    always @(posedge clk or posedge rst) begin 
+        if (rst) begin 
+            carry <= 0; 
+            sum_out <= 4'b0000; 
+            count <= 0; 
+            done <= 0; 
+        end 
+        else if (count < 4) begin 
+            sum_out[count] <= sum;    // Store the serial sum in the correct position 
+            carry <= cout;            // Update carry for the next bit addition 
+            count <= count + 1;       // Increment counter 
+        end 
+        else begin 
+            done <= 1;                // Set done flag when 4 cycles are completed 
+        end 
+    end 
+ 
+endmodule
+
+module tb_serial_adder_structural; 
+    reg [3:0] A; 
+    reg [3:0] B; 
+    reg load; 
+    reg clk; 
+    reg rst; 
+    wire [3:0] sum_out; 
+    wire done; 
+ 
+    // Instantiate the Serial Adder 
+    serial_adder uut ( 
+        .A(A), 
+        .B(B), 
+        .load(load), 
+        .clk(clk), 
+        .rst(rst), 
+        .sum_out(sum_out), 
+        .done(done) 
+    ); 
+ 
+    // Clock generation 
+    always #5 clk = ~clk; 
+ 
+    // Testbench logic 
+    initial begin 
+        // Initialize signals 
+        clk = 0; 
+        rst = 1; 
+        load = 0; 
+        A = 4'b0000; 
+        B = 4'b0000; 
+ 
+        // Apply reset 
+        #10 rst = 0; 
+        
+        // Load inputs and perform addition 
+        A = 4'b1101; // Example input 
+        B = 4'b1011; // Example input 
+        load = 1; 
+        #10 load = 0; // Start the serial addition 
+ 
+        // Wait for completion 
+        wait(done); 
+        #10; 
+ 
+        // Check results 
+        if (sum_out == 4'b1000) // Expected result for this input example 
+            $display("Test Passed: Sum = %b", sum_out); 
+        else 
+            $display("Test Failed: Sum = %b", sum_out); 
+ 
+        // End simulation 
+        $finish; 
+    end 
+endmodule
