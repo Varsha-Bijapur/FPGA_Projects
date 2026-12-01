@@ -1,0 +1,52 @@
+module sequential_multiplier ( 
+    input clk,           // Clock signal 
+    input reset,         // Reset signal 
+    input start,         // Start signal (to begin multiplication) 
+    input [3:0] A,       // 4-bit input A (multiplicand) 
+    input [3:0] B,       // 4-bit input B (multiplier) 
+    output reg [7:0] P,  // 8-bit product 
+    output reg done      // Done signal (indicates multiplication is complete) 
+); 
+ 
+    reg [3:0] count;         // Counter to track the number of iterations 
+    reg [3:0] multiplicand;  // Store the multiplicand (A) 
+    reg [7:0] product;       // Store the partial product 
+    reg [3:0] multiplier;    // Store the multiplier (B) 
+ 
+    always @(posedge clk or posedge reset) begin 
+        if (reset) begin 
+            // Reset all registers 
+            P <= 0; 
+            product <= 0; 
+            multiplicand <= 0; 
+            multiplier <= 0; 
+            count <= 0; 
+            done <= 0; 
+        end 
+        else if (start) begin 
+            if (count == 0) begin 
+                // Initialize registers at the beginning of the multiplication 
+                multiplicand <= A;      // Load multiplicand 
+                multiplier <= B;        // Load multiplier 
+                product <= 0;           // Initialize the product to 0 
+                count <= 4;             // 4 iterations for 4-bit multiplication 
+                done <= 0;              // Multiplication not done yet 
+            end 
+            else if (count > 0) begin 
+                // Perform the shift-and-add algorithm 
+                if (multiplier[0] == 1) begin 
+                    product = product + (multiplicand << (4 - count)); // Add shifted multiplicand 
+                end 
+                multiplier = multiplier >> 1;  // Shift multiplier right 
+                count = count - 1;             // Decrease the iteration count 
+ 
+                // After the last iteration 
+                if (count == 1) begin 
+                    P <= product;   // Final product 
+                    done <= 1;      // Set done signal to indicate completion 
+                end 
+            end 
+        end 
+    end 
+ 
+endmodule 
