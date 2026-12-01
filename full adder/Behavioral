@@ -1,0 +1,9 @@
+module full_adder ( 
+  input A, B, Cin, 
+  output reg sum, cout 
+ ); 
+   always @(*) begin 
+    sum = A ^ B ^ Cin; 
+    cout = (A & B) | (Cin & (A ^ B)); 
+  end 
+ endmodule 
